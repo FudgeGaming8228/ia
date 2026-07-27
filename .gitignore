@@ -1,0 +1,36 @@
+# Gradle
+.gradle/
+.gradle-tools/
+build/
+out/
+classes/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Visual Studio Code
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# Eclipse
+*.launch
+
+# Fabric development run
+run/
+run-data/
+
+# Java diagnostics
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# Operating systems
+*.DS_Store
+Thumbs.db

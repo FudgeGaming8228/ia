@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[62,)"
+license="All Rights Reserved"
+issueTrackerURL="https://github.com/FudgeGaming8228/ia/issues"
+
+[[mods]]
+modId="ia"
+version="0.1.0"
+displayName="IA"
+displayURL="https://github.com/FudgeGaming8228/ia"
+authors="FudgeGaming8228"
+description='''A Minecraft mod created for CurseForge ModJam 2026: Echoes of the Past.'''
+
+[[dependencies.ia]]
+	modId="forge"
+	mandatory=true
+	versionRange="[62,)"
+	ordering="NONE"
+	side="BOTH"
+
+[[dependencies.ia]]
+	modId="minecraft"
+	mandatory=true
+	versionRange="[26.1,26.2,)"
+	ordering="NONE"
+	side="BOTH"
+
