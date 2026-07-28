@@ -61,3 +61,24 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
 }
+
+tasks.register('winterCoreTest', JavaExec) {
+	group = 'verification'
+	description = 'Runs dependency-free checks for winter stages, persistence math, and weather coverage.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.winter.WinterCoreTest'
+	workingDir = layout.buildDirectory.dir('winter-core-test')
+	doFirst {
+		workingDir.mkdirs()
+	}
+}
+
+tasks.named('test') {
+	// Verification is performed by the dependency-free JavaExec test below.
+	failOnNoDiscoveredTests = false
+}
+
+tasks.named('check') {
+	dependsOn winterCoreTest
+}

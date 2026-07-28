@@ -1,56 +1,54 @@
 # IA
 
-IA is a Minecraft Forge mod for **Minecraft: Java Edition 26.1**.
+IA is a Minecraft Java Edition 26.1 Forge mod for CurseForge ModJam 2026.
 
-This repository currently contains a small, working foundation for future
-features. It has a Forge entry point, development run configurations, a Gradle
-wrapper, and an automatic GitHub build check.
+## Global winter foundation
 
-## Requirements
+The Overworld now has one server-authoritative winter timeline. It advances from
+0 to 1 over 120 minutes of active play, pauses when no real non-spectator player
+is online, persists with the world, and never uses daylight time as its clock.
+Snow periods become longer and more common across eight named stages. At maximum
+severity the default configuration maintains permanent heavy snow and a
+seven-block outdoor whiteout.
 
-- JDK 25
-- Minecraft: Java Edition 26.1
-- Minecraft Forge 62.0.9
+During a snow period, the client uses Minecraft's supported replaceable weather
+renderer to render snow in warm and dry biomes without changing biome registry
+data. Precipitation columns start at the motion-blocking heightmap, keeping them
+above solid roofs. Bounded local snowflake particles add late-stage intensity.
+The fog layer uses Forge viewport events, sampled outdoor exposure, and gradual
+client smoothing. Water, lava, powder snow, Blindness, and Darkness remain under
+their specialized vanilla fog handling.
 
-Minecraft changed its version numbering in 2026. The requested version
-is officially named `26.1`.
+## Administration
 
-## Build on Windows
+All commands require game-master permission:
 
-Open PowerShell in this folder and run:
+- `/winter status`
+- `/winter setprogress <0.0-1.0>`
+- `/winter setstage <0-7>`
+- `/winter addtime <minutes>`
+- `/winter pause <true|false>`
+- `/winter reset`
 
-```powershell
-.\gradlew.bat build
+## Server configuration
+
+The world server config is generated at `serverconfig/ia-server.toml`.
+
+- `durationMinutes = 120`
+- `pauseWithoutPlayers = true`
+- `affectedDimensions = ["minecraft:overworld"]`
+- `forceAllPrecipitationToSnow = true`
+- `finalFogEndDistance = 7.0`
+- `permanentSnowAtMaximum = true`
+
+## Development
+
+This project requires Java 25.
+
+```text
+gradlew.bat clean build
 ```
 
-The finished mod JAR will be in `build\libs`.
-
-## Run a development client
-
-With JDK 25 selected, run:
-
-```powershell
-.\gradlew.bat runClient
-```
-
-Forge creates a separate test game folder named `run`, so normal Minecraft
-worlds and settings are not touched.
-
-## Project layout
-
-- `src/main/java` contains the mod's Java code.
-- `src/main/resources/META-INF/mods.toml` contains the Forge mod metadata.
-- `src/main/resources` will also contain future assets and data.
-- `build.gradle` contains the Minecraft and Forge development setup.
-
-## ModJam 2026
-
-This base targets Minecraft 26.1, satisfying the contest requirement that Java
-mods support Minecraft 26.1 or higher. The eventual entry should follow the
-**Echoes of the Past** theme and must be published on CurseForge with a visible
-GitHub repository or shared private repository for judging.
-
-## License
-
-No license has been granted yet. The project is currently all rights reserved
-until the owner chooses a license.
+The `check` lifecycle includes the dependency-free `winterCoreTest` task, which
+verifies stage boundaries, persistence clamping and deterministic weather RNG,
+coverage targets, and ambient-cold foundation behavior.

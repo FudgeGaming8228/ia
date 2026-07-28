@@ -24,6 +24,7 @@ bin/
 # Fabric development run
 run/
 run-data/
+logs/
 
 # Java diagnostics
 hs_err_*.log
