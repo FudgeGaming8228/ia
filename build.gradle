@@ -12,7 +12,7 @@ base {
 	archivesName = 'ia'
 }
 
-// Minecraft 26.1 and Forge require Java 25.
+// Minecraft 26.2 and Forge require Java 25.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 sourceSets.main.resources {
@@ -50,12 +50,20 @@ repositories {
 	minecraft.mavenizer(it)
 	maven fg.forgeMaven
 	maven fg.minecraftLibsMaven
+	maven {
+		name = 'GeckoLib'
+		url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+		content {
+			includeGroup 'com.geckolib'
+		}
+	}
 	mavenCentral()
 }
 
 dependencies {
-	implementation minecraft.dependency('net.minecraftforge:forge:26.1-62.0.9')
-	annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.1'
+	implementation minecraft.dependency('net.minecraftforge:forge:26.2-65.0.9')
+	implementation 'com.geckolib:geckolib-forge-26.2:5.5.3'
+	annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.5'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -74,11 +82,20 @@ tasks.register('winterCoreTest', JavaExec) {
 	}
 }
 
+tasks.register('direWolfValidationTest', JavaExec) {
+	group = 'verification'
+	description = 'Checks Dire Wolf behavior policy, supplied asset integrity, and required resource paths.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.entity.DireWolfValidationTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
+}
+
 tasks.named('test') {
 	// Verification is performed by the dependency-free JavaExec test below.
 	failOnNoDiscoveredTests = false
 }
 
 tasks.named('check') {
-	dependsOn winterCoreTest
+	dependsOn winterCoreTest, direWolfValidationTest
 }

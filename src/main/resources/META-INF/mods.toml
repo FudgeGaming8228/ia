@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[62,)"
+loaderVersion="[65,)"
 license="All Rights Reserved"
 issueTrackerURL="https://github.com/FudgeGaming8228/ia/issues"
 
@@ -14,14 +14,20 @@ description='''A Minecraft mod created for CurseForge ModJam 2026: Echoes of the
 [[dependencies.ia]]
 	modId="forge"
 	mandatory=true
-	versionRange="[62,)"
+	versionRange="[65.0.9,)"
 	ordering="NONE"
 	side="BOTH"
 
 [[dependencies.ia]]
 	modId="minecraft"
 	mandatory=true
-	versionRange="[26.1,26.2,)"
+	versionRange="[26.2,26.3,)"
 	ordering="NONE"
 	side="BOTH"
 
+[[dependencies.ia]]
+	modId="geckolib"
+	mandatory=true
+	versionRange="[5.5.3,5.6)"
+	ordering="AFTER"
+	side="BOTH"

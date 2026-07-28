@@ -11,6 +11,7 @@ public final class ClientWinterBootstrap {
 	}
 
 	public static void init() {
+		ClientEntityRenderers.init();
 		TickEvent.ClientTickEvent.Post.BUS.addListener(event -> onClientTick());
 		WinterFogHandler.init();
 	}

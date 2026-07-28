@@ -1,6 +1,19 @@
 # IA
 
-IA is a Minecraft Java Edition 26.1 Forge mod for CurseForge ModJam 2026.
+IA is a Minecraft Java Edition 26.2 Forge mod for CurseForge ModJam 2026.
+
+## Dire Wolf
+
+The Dire Wolf is a rare creature in cold and taiga biomes. Wild wolves watch
+nearby players, bark a warning, and flee from unsafe movement instead of
+becoming hostile. Staying crouched or nearly motionless gives them time to calm
+down. A bone has a one-in-three chance to tame one; tamed Dire Wolves can sit,
+follow and defend their owner, heal and breed with wolf food, and persist with
+their owner data.
+
+The entity uses the supplied Blockbench geometry, animations, and 128×128
+texture through GeckoLib 5.5.3. Its laying, warning, fleeing, and wet-weather
+shake choices are server-authoritative and synchronized to clients.
 
 ## Global winter foundation
 
@@ -49,6 +62,8 @@ This project requires Java 25.
 gradlew.bat clean build
 ```
 
-The `check` lifecycle includes the dependency-free `winterCoreTest` task, which
-verifies stage boundaries, persistence clamping and deterministic weather RNG,
-coverage targets, and ambient-cold foundation behavior.
+The `check` lifecycle includes dependency-free winter and Dire Wolf validation
+tasks. They verify winter stage math, persistence and deterministic weather,
+plus Dire Wolf safety classification, its exact 20% laying threshold, action
+exclusivity, required resource paths, animation keys, texture dimensions, and
+the integrity of the supplied assets.

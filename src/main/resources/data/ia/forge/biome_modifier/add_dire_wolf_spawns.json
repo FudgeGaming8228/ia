@@ -1,0 +1,12 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": "#ia:dire_wolf_spawns",
+  "spawners": [
+    {
+      "type": "ia:dire_wolf",
+      "weight": 5,
+      "minCount": 1,
+      "maxCount": 3
+    }
+  ]
+}

@@ -3,6 +3,8 @@ package com.fudgegaming8228.ia;
 import com.fudgegaming8228.ia.client.ClientWinterBootstrap;
 import com.fudgegaming8228.ia.config.WinterConfig;
 import com.fudgegaming8228.ia.network.WinterNetwork;
+import com.fudgegaming8228.ia.registry.ModEntityTypes;
+import com.fudgegaming8228.ia.registry.ModItems;
 import com.fudgegaming8228.ia.winter.WinterProgressionManager;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.api.distmarker.Dist;
@@ -18,6 +20,8 @@ public final class IaMod {
 	public static final Logger LOGGER = LogUtils.getLogger();
 
 	public IaMod(FMLJavaModLoadingContext context) {
+		ModEntityTypes.init(context.getModBusGroup());
+		ModItems.init(context.getModBusGroup());
 		context.registerConfig(ModConfig.Type.SERVER, WinterConfig.SPEC);
 		WinterNetwork.init();
 		WinterProgressionManager.init();
@@ -26,6 +30,6 @@ public final class IaMod {
 		if (FMLEnvironment.dist == Dist.CLIENT) {
 			ClientWinterBootstrap.init();
 		}
-		LOGGER.info("IA winter progression initialized.");
+		LOGGER.info("IA winter progression and Dire Wolf registrations initialized.");
 	}
 }
