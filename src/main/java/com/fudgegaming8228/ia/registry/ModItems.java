@@ -16,6 +16,10 @@ public final class ModItems {
 		Registries.ITEM,
 		Identifier.fromNamespaceAndPath(IaMod.MOD_ID, "dire_wolf_spawn_egg")
 	);
+	private static final ResourceKey<Item> ADVANCED_INSULATION_KEY = ResourceKey.create(
+		Registries.ITEM,
+		Identifier.fromNamespaceAndPath(IaMod.MOD_ID, "advanced_insulation")
+	);
 
 	public static final RegistryObject<Item> DIRE_WOLF_SPAWN_EGG = ITEMS.register(
 		"dire_wolf_spawn_egg",
@@ -24,6 +28,10 @@ public final class ModItems {
 				.setId(DIRE_WOLF_SPAWN_EGG_KEY)
 				.spawnEgg(ModEntityTypes.DIRE_WOLF.get())
 		)
+	);
+	public static final RegistryObject<Item> ADVANCED_INSULATION = ITEMS.register(
+		"advanced_insulation",
+		() -> new Item(new Item.Properties().setId(ADVANCED_INSULATION_KEY))
 	);
 
 	private ModItems() {

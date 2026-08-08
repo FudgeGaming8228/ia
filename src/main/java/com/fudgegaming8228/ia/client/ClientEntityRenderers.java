@@ -19,6 +19,9 @@ public final class ClientEntityRenderers {
 			if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
 				event.accept(ModItems.DIRE_WOLF_SPAWN_EGG);
 			}
+			if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+				event.accept(ModItems.ADVANCED_INSULATION);
+			}
 		});
 	}
 }

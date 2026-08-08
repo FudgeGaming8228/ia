@@ -1,6 +1,10 @@
 package com.fudgegaming8228.ia.command;
 
 import com.fudgegaming8228.ia.config.WinterConfig;
+import com.fudgegaming8228.ia.config.BodyTemperatureConfig;
+import com.fudgegaming8228.ia.temperature.BodyTemperatureCalculator;
+import com.fudgegaming8228.ia.winter.SnowAccumulationManager;
+import com.fudgegaming8228.ia.winter.WinterAtmosphere;
 import com.fudgegaming8228.ia.winter.WinterProgressionManager;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -64,6 +68,43 @@ public final class WinterCommands {
 								))
 						)
 				)
+				.then(
+					Commands.literal("blizzard")
+						.then(Commands.literal("status").executes(context -> blizzardStatus(context.getSource())))
+						.then(
+							Commands.literal("start")
+								.executes(context -> startBlizzard(context.getSource(), 180))
+								.then(
+									Commands.argument("peakSeconds", IntegerArgumentType.integer(1, 3600))
+										.executes(context -> startBlizzard(
+											context.getSource(),
+											IntegerArgumentType.getInteger(context, "peakSeconds")
+										))
+								)
+						)
+						.then(
+							Commands.literal("stop")
+								.executes(context -> stopBlizzard(context.getSource(), false))
+								.then(
+									Commands.literal("immediate")
+										.executes(context -> stopBlizzard(context.getSource(), true))
+								)
+						)
+				)
+				.then(
+					Commands.literal("accumulation")
+						.then(Commands.literal("status").executes(context -> accumulationStatus(context.getSource())))
+						.then(
+							Commands.literal("pause")
+								.then(
+									Commands.argument("paused", BoolArgumentType.bool())
+										.executes(context -> pauseAccumulation(
+											context.getSource(),
+											BoolArgumentType.getBool(context, "paused")
+										))
+								)
+						)
+				)
 				.then(Commands.literal("reset").executes(context -> reset(context.getSource())))
 		);
 	}
@@ -75,7 +116,7 @@ public final class WinterCommands {
 			: formatTicks(status.weatherTicksRemaining());
 		String message = String.format(
 			Locale.ROOT,
-			"Winter: elapsed %s / %s (%5.1f%%), Stage %d - %s, paused=%s, advancing=%s, snowing=%s, weather remaining=%s",
+			"Winter: elapsed %s / %s (%5.1f%%), Stage %d - %s, paused=%s, advancing=%s, snowing=%s, constant=%s, weather remaining=%s, blizzard=%s/%s intensity=%.3f next=%s",
 			formatTicks(status.activeTicks()),
 			formatTicks(status.totalTicks()),
 			status.progress() * 100.0,
@@ -84,7 +125,12 @@ public final class WinterCommands {
 			status.administrativelyPaused(),
 			status.advancing(),
 			status.snowing(),
-			remaining
+			status.constantSnow(),
+			remaining,
+			status.blizzardPhase().active() ? (status.blizzardManual() ? "manual" : "natural") : "inactive",
+			status.blizzardPhase().name().toLowerCase(Locale.ROOT),
+			status.blizzardIntensity(),
+			formatTicks(status.nextNaturalBlizzardTicks())
 		);
 		source.sendSuccess(() -> Component.literal(message), false);
 		return 1;
@@ -147,6 +193,94 @@ public final class WinterCommands {
 			() -> Component.literal(
 				"Winter reset to zero: Stage 0, clear weather, unpaused, first snowfall newly scheduled."
 			),
+			true
+		);
+		return 1;
+	}
+
+	private static int blizzardStatus(CommandSourceStack source) {
+		WinterProgressionManager.Status status = WinterProgressionManager.status(source.getServer());
+		double normalTarget = BodyTemperatureCalculator.outdoorTarget(
+			status.progress(),
+			BodyTemperatureConfig.normalTemperature(),
+			BodyTemperatureConfig.FINAL_OUTDOOR_TARGET_F.get(),
+			BodyTemperatureConfig.OUTDOOR_TARGET_EXPONENT.get()
+		);
+		double adjusted = WinterAtmosphere.blizzardAdjustedOutdoorTarget(normalTarget, status.blizzardIntensity());
+		String message = String.format(
+			Locale.ROOT,
+			"Blizzard: active=%s type=%s phase=%s intensity=%.3f phaseRemaining=%s nextNatural=%s wind=%.1fdeg stage=%d density=%.2f accumulation=%.2f depthCap=%d outdoorTarget=%.2f°F",
+			status.blizzardPhase().active(),
+			status.blizzardManual() ? "manual" : "natural",
+			status.blizzardPhase().name().toLowerCase(Locale.ROOT),
+			status.blizzardIntensity(),
+			formatTicks(status.blizzardPhaseTicksRemaining()),
+			formatTicks(status.nextNaturalBlizzardTicks()),
+			Math.toDegrees(status.windAngleRadians()),
+			status.stage().index(),
+			status.snowDensity(),
+			status.accumulationMultiplier(),
+			status.depthCap(),
+			adjusted
+		);
+		source.sendSuccess(() -> Component.literal(message), false);
+		return 1;
+	}
+
+	private static int startBlizzard(CommandSourceStack source, int peakSeconds) {
+		boolean started = WinterProgressionManager.startBlizzard(
+			source.getServer(),
+			Math.multiplyExact(peakSeconds, 20)
+		);
+		source.sendSuccess(
+			() -> Component.literal(
+				started
+					? "Manual blizzard ramp-in started with " + peakSeconds + " seconds at peak."
+					: "A blizzard is already active; its persisted phase was not restarted."
+			),
+			true
+		);
+		return started ? 1 : 0;
+	}
+
+	private static int stopBlizzard(CommandSourceStack source, boolean immediate) {
+		WinterProgressionManager.stopBlizzard(source.getServer(), immediate);
+		source.sendSuccess(
+			() -> Component.literal(immediate ? "Blizzard stopped immediately." : "Blizzard ramp-out started."),
+			true
+		);
+		return 1;
+	}
+
+	private static int accumulationStatus(CommandSourceStack source) {
+		var data = WinterProgressionManager.getData(source.getServer());
+		SnowAccumulationManager.Status status = SnowAccumulationManager.status(source.getServer(), data);
+		String message = String.format(
+			Locale.ROOT,
+			"Accumulation: enabled=%s paused=%s stageMultiplier=%.2f effectiveMultiplier=%.2f attempts/s/player=%.2f tickCap=%d radius=%d chunks stageDepth=%d blizzardExtra=%d lastSecond attempts=%d placed=%d rejected[unloaded=%d exposure=%d unsafe=%d]",
+			status.enabled(),
+			status.paused(),
+			status.stageMultiplier(),
+			status.effectiveMultiplier(),
+			status.attemptsPerSecond(),
+			status.globalTickCap(),
+			status.radiusChunks(),
+			status.stageDepthCap(),
+			status.blizzardDepthAllowance(),
+			status.attemptsLastSecond(),
+			status.placementsLastSecond(),
+			status.unloadedRejections(),
+			status.exposureRejections(),
+			status.unsafeRejections()
+		);
+		source.sendSuccess(() -> Component.literal(message), false);
+		return 1;
+	}
+
+	private static int pauseAccumulation(CommandSourceStack source, boolean paused) {
+		WinterProgressionManager.setAccumulationPaused(source.getServer(), paused);
+		source.sendSuccess(
+			() -> Component.literal("Physical snow accumulation is now " + (paused ? "paused." : "running.")),
 			true
 		);
 		return 1;

@@ -14,7 +14,7 @@ description='''A Minecraft mod created for CurseForge ModJam 2026: Echoes of the
 [[dependencies.ia]]
 	modId="forge"
 	mandatory=true
-	versionRange="[65.0.9,)"
+	versionRange="[65.1.0,)"
 	ordering="NONE"
 	side="BOTH"
 

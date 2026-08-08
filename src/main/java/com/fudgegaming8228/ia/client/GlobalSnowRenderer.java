@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.client.renderer.state.level.WeatherRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -30,7 +31,17 @@ public final class GlobalSnowRenderer extends WeatherEffectRenderer {
 			return;
 		}
 
-		renderState.radius = Math.clamp(Minecraft.getInstance().options.weatherRadius().get(), 1, 15);
+		int configuredRadius = Math.clamp(Minecraft.getInstance().options.weatherRadius().get(), 1, 15);
+		renderState.radius = ClientWinterState.blizzardIntensity() > 0.01F
+			? Math.min(configuredRadius, Math.max(3, Mth.ceil(ClientWinterState.blizzardFogEnd() + 2.0F)))
+			: configuredRadius;
+		float density = Math.clamp(
+			ClientWinterState.snowDensity() * particleScale(Minecraft.getInstance().options.particles().get()),
+			0.0F,
+			8.0F
+		);
+		float windStrength = ClientWinterState.windStrength();
+		float windAngle = ClientWinterState.windAngleRadians();
 		int cameraX = Mth.floor(cameraPos.x);
 		int cameraY = Mth.floor(cameraPos.y);
 		int cameraZ = Mth.floor(cameraPos.z);
@@ -60,15 +71,48 @@ public final class GlobalSnowRenderer extends WeatherEffectRenderer {
 				float time = (ticks & 131071L) + partialTicks;
 				float u = (float)(random.nextDouble() + time * 0.01F * random.nextGaussian());
 				float v = (float)(random.nextDouble() + time * 0.001F * random.nextGaussian());
-				float vOffset = -((ticks & 511L) + partialTicks) / 512.0F;
 				int brightenedLight = LightCoordsUtil.pack(
 					(LightCoordsUtil.block(lightCoords) * 3 + 15) / 4,
 					(LightCoordsUtil.sky(lightCoords) * 3 + 15) / 4
 				);
-				renderState.snowColumns.add(
-					new ColumnInstance(x, z, bottomY, topY, u, vOffset + v, brightenedLight)
-				);
+				float distance = Mth.sqrt((x - cameraX) * (x - cameraX) + (z - cameraZ) * (z - cameraZ));
+				float normalizedDistance = distance / Math.max(1.0F, renderState.radius);
+				float lod = normalizedDistance < 0.35F ? 1.0F : normalizedDistance < 0.70F ? 0.65F : 0.35F;
+				float desiredPasses = density * lod;
+				int passes = Mth.floor(desiredPasses);
+				if (random.nextFloat() < desiredPasses - passes) {
+					passes++;
+				}
+				for (int pass = 0; pass < Math.min(8, passes); pass++) {
+					random.setSeed(seed * 31L + pass * 0x9E3779B9L);
+					float depthFactor = 1.0F - normalizedDistance * 0.55F;
+					float gust = Mth.sin((time + seed * 0.01F) * 0.025F) * 0.22F;
+					float drift = windStrength * depthFactor * (1.0F + gust);
+					float windU = time * 0.0045F * drift * Mth.cos(windAngle);
+					float windV = time * 0.0018F * drift * Mth.sin(windAngle);
+					float speedVariation = 0.75F + random.nextFloat() * 0.65F;
+					float passVOffset = -((ticks & 511L) + partialTicks) / (512.0F / speedVariation);
+					renderState.snowColumns.add(
+						new ColumnInstance(
+							x,
+							z,
+							bottomY,
+							topY,
+							u + windU + random.nextFloat(),
+							passVOffset + v + windV + random.nextFloat(),
+							brightenedLight
+						)
+					);
+				}
 			}
 		}
+	}
+
+	private static float particleScale(ParticleStatus status) {
+		return switch (status) {
+			case ALL -> 1.0F;
+			case DECREASED -> 0.65F;
+			case MINIMAL -> 0.35F;
+		};
 	}
 }

@@ -40,7 +40,17 @@ public final class WinterProgressionManager {
 			data.administrativelyPaused(),
 			advancing,
 			data.weatherState() == WinterWeatherState.SNOWING,
-			data.weatherTicksRemaining()
+			data.weatherTicksRemaining(),
+			data.blizzardManual(),
+			data.blizzardPhase(),
+			data.blizzardIntensity(),
+			data.blizzardPhaseTicksRemaining(),
+			data.nextNaturalBlizzardTicks(),
+			data.blizzardWindAngleRadians(),
+			WinterAtmosphere.snowDensity(progress, data.blizzardIntensity()),
+			WinterAtmosphere.accumulationMultiplier(progress, data.blizzardIntensity()),
+			WinterAtmosphere.depthCap(progress, data.blizzardIntensity()),
+			WinterWeatherController.isConstantSnow(data, progress)
 		);
 	}
 
@@ -83,6 +93,31 @@ public final class WinterProgressionManager {
 		saveAndSync(server, data);
 	}
 
+	public static boolean startBlizzard(MinecraftServer server, int peakTicks) {
+		WinterSavedData data = getData(server);
+		if (data.blizzardActive()) {
+			return false;
+		}
+		WinterBlizzardController.start(data, true, Math.max(1, peakTicks));
+		WinterWeatherController.beforeLevelTicks(server, data, data.progress(WinterConfig.totalDurationTicks()));
+		saveAndSync(server, data);
+		return true;
+	}
+
+	public static void stopBlizzard(MinecraftServer server, boolean immediate) {
+		WinterSavedData data = getData(server);
+		int stage = WinterStage.fromProgress(data.progress(WinterConfig.totalDurationTicks())).index();
+		WinterBlizzardController.stop(data, immediate, stage);
+		WinterWeatherController.beforeLevelTicks(server, data, data.progress(WinterConfig.totalDurationTicks()));
+		saveAndSync(server, data);
+	}
+
+	public static void setAccumulationPaused(MinecraftServer server, boolean paused) {
+		WinterSavedData data = getData(server);
+		data.setAccumulationPaused(paused);
+		saveAndSync(server, data);
+	}
+
 	public static void syncAll(MinecraftServer server) {
 		WinterNetwork.sendToAll(server, getData(server), shouldAdvance(server, getData(server)));
 	}
@@ -111,11 +146,13 @@ public final class WinterProgressionManager {
 		}
 
 		double progress = data.progress(totalTicks);
+		boolean blizzardChanged = WinterBlizzardController.tick(data, progress, advancing);
 		boolean weatherChanged = WinterWeatherController.tickSchedule(server, data, progress, advancing);
+		SnowAccumulationManager.tick(server, data);
 		boolean stageChanged = previousStage != WinterStage.fromProgress(progress);
 		boolean periodicSync = server.getTickCount() % PERIODIC_SYNC_INTERVAL == 0;
 
-		if (weatherChanged || stageChanged || periodicSync) {
+		if (blizzardChanged || weatherChanged || stageChanged || periodicSync) {
 			WinterNetwork.sendToAll(server, data, advancing);
 		}
 	}
@@ -152,11 +189,8 @@ public final class WinterProgressionManager {
 
 	private static void reconcileAfterAdministrativeChange(MinecraftServer server, WinterSavedData data) {
 		double progress = data.progress(WinterConfig.totalDurationTicks());
+		WinterBlizzardController.reconcileStage(data, WinterStage.fromProgress(progress).index());
 		WinterWeatherController.beforeLevelTicks(server, data, progress);
-		if (progress >= 1.0 && WinterConfig.PERMANENT_SNOW_AT_MAXIMUM.get()) {
-			data.setWeather(WinterWeatherState.SNOWING, Integer.MAX_VALUE);
-			WinterWeatherController.applyCurrentWeather(server, data);
-		}
 		saveAndSync(server, data);
 	}
 
@@ -174,7 +208,17 @@ public final class WinterProgressionManager {
 		boolean administrativelyPaused,
 		boolean advancing,
 		boolean snowing,
-		int weatherTicksRemaining
+		int weatherTicksRemaining,
+		boolean blizzardManual,
+		BlizzardPhase blizzardPhase,
+		double blizzardIntensity,
+		int blizzardPhaseTicksRemaining,
+		int nextNaturalBlizzardTicks,
+		float windAngleRadians,
+		double snowDensity,
+		double accumulationMultiplier,
+		int depthCap,
+		boolean constantSnow
 	) {
 	}
 }

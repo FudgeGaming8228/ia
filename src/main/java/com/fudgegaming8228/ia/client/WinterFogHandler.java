@@ -34,6 +34,7 @@ public final class WinterFogHandler {
 
 		float progress = ClientWinterState.visualProgress();
 		float exposure = normalizedExposure(ClientWinterState.outdoorExposure());
+		float blizzardIntensity = ClientWinterState.blizzardIntensity();
 		float weatherStrength = ClientWinterState.isSnowing() ? 1.0F : smoothClearWeatherFactor(progress);
 		float effect = Mth.clamp(exposure * weatherStrength, 0.0F, 1.0F);
 		if (effect <= 0.005F) {
@@ -41,14 +42,24 @@ public final class WinterFogHandler {
 		}
 
 		float configuredFinal = ClientWinterState.finalFogEndDistance();
-		float targetEnd = fogEndAtProgress(progress, configuredFinal);
+		float normalTargetEnd = fogEndAtProgress(progress, configuredFinal);
+		float targetEnd = Mth.lerp(
+			blizzardIntensity,
+			normalTargetEnd,
+			Math.min(normalTargetEnd, ClientWinterState.blizzardFogEnd())
+		);
 		float currentEnd = event.getFarPlaneDistance();
 		float desiredEnd = Mth.lerp(effect, currentEnd, Math.min(currentEnd, targetEnd));
 		if (desiredEnd >= currentEnd - 0.01F) {
 			return false;
 		}
 
-		float targetStart = targetEnd <= 12.0F ? 2.0F : Math.max(2.0F, targetEnd * 0.42F);
+		float normalTargetStart = normalTargetEnd <= 12.0F ? 2.0F : Math.max(2.0F, normalTargetEnd * 0.42F);
+		float targetStart = Mth.lerp(
+			blizzardIntensity,
+			normalTargetStart,
+			Math.min(normalTargetStart, ClientWinterState.blizzardFogStart())
+		);
 		float currentStart = event.getNearPlaneDistance();
 		float desiredStart = Math.min(desiredEnd - 0.25F, Mth.lerp(effect, currentStart, Math.min(currentStart, targetStart)));
 		event.setNearPlaneDistance(Math.max(0.0F, desiredStart));
@@ -67,10 +78,14 @@ public final class WinterFogHandler {
 
 		float severity = ClientWinterState.visualProgress();
 		float weatherStrength = ClientWinterState.isSnowing() ? 1.0F : 0.35F;
+		float blizzard = ClientWinterState.blizzardIntensity();
 		float blend = Mth.clamp(
-			ClientWinterState.outdoorExposure() * severity * severity * weatherStrength * 0.62F,
+			ClientWinterState.outdoorExposure()
+				* Math.max(severity * severity, blizzard)
+				* weatherStrength
+				* Mth.lerp(blizzard, 0.62F, 0.78F),
 			0.0F,
-			0.62F
+			0.78F
 		);
 		event.setRed(Mth.lerp(blend, event.getRed(), 0.76F));
 		event.setGreen(Mth.lerp(blend, event.getGreen(), 0.82F));

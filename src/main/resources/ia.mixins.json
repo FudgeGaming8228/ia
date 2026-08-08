@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.fudgegaming8228.ia.mixin",
+  "mixins": [
+    "RepairItemRecipeMixin"
+  ],
+  "client": [
+    "client.ClientLevelWeatherMixin",
+    "client.HudHeartTypeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

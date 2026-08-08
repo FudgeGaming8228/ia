@@ -1,6 +1,7 @@
 package com.fudgegaming8228.ia.winter;
 
 import com.fudgegaming8228.ia.config.WinterConfig;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -53,13 +54,18 @@ public final class WinterWeatherController {
 			changed = true;
 		}
 
-		if (isPermanentSnow(progress)) {
+		if (isConstantSnow(data, progress)) {
 			if (data.weatherState() != WinterWeatherState.SNOWING || !vanillaWeather.isRaining()) {
 				data.setWeather(WinterWeatherState.SNOWING, Integer.MAX_VALUE);
 				applyVanillaWeather(overworld, WinterWeatherState.SNOWING, Integer.MAX_VALUE);
 				changed = true;
 			}
 			return changed;
+		}
+		if (data.weatherTicksRemaining() == Integer.MAX_VALUE) {
+			data.setWeather(WinterWeatherState.SNOWING, chooseSnowDuration(data, progress));
+			applyVanillaWeather(overworld, data.weatherState(), data.weatherTicksRemaining());
+			changed = true;
 		}
 
 		// Adopt explicit vanilla /weather clear and /weather rain requests instead
@@ -86,13 +92,18 @@ public final class WinterWeatherController {
 	}
 
 	public static boolean tickSchedule(MinecraftServer server, WinterSavedData data, double progress, boolean active) {
-		if (isPermanentSnow(progress)) {
+		if (isConstantSnow(data, progress)) {
 			if (data.weatherState() != WinterWeatherState.SNOWING || data.weatherTicksRemaining() != Integer.MAX_VALUE) {
 				data.setWeather(WinterWeatherState.SNOWING, Integer.MAX_VALUE);
 				applyVanillaWeather(server.overworld(), WinterWeatherState.SNOWING, Integer.MAX_VALUE);
 				return true;
 			}
 			return false;
+		}
+		if (data.weatherTicksRemaining() == Integer.MAX_VALUE) {
+			data.setWeather(WinterWeatherState.SNOWING, chooseSnowDuration(data, progress));
+			applyVanillaWeather(server.overworld(), data.weatherState(), data.weatherTicksRemaining());
+			return true;
 		}
 
 		if (!active || !server.overworld().getGameRules().get(GameRules.ADVANCE_WEATHER)) {
@@ -177,8 +188,18 @@ public final class WinterWeatherController {
 
 	private static void applyVanillaWeather(ServerLevel overworld, WinterWeatherState state, int remainingTicks) {
 		WeatherData weather = overworld.getWeatherData();
+		boolean hadThunderLevel = overworld.getThunderLevel(1.0F) > 0.0F;
 		weather.setThundering(false);
 		weather.setThunderTime(VANILLA_CONTROLLED_WEATHER_TIME);
+		overworld.setThunderLevel(0.0F);
+		if (hadThunderLevel) {
+			overworld.getServer()
+				.getPlayerList()
+				.broadcastAll(
+					new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE, 0.0F),
+					overworld.dimension()
+				);
+		}
 
 		if (state == WinterWeatherState.SNOWING) {
 			weather.setClearWeatherTime(0);
@@ -191,8 +212,8 @@ public final class WinterWeatherController {
 		}
 	}
 
-	private static boolean isPermanentSnow(double progress) {
-		return progress >= 1.0 && WinterConfig.PERMANENT_SNOW_AT_MAXIMUM.get();
+	public static boolean isConstantSnow(WinterSavedData data, double progress) {
+		return WinterAtmosphere.constantSnow(progress, data.blizzardActive());
 	}
 
 	private static long mixSeed(long seed) {

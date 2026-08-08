@@ -61,7 +61,7 @@ repositories {
 }
 
 dependencies {
-	implementation minecraft.dependency('net.minecraftforge:forge:26.2-65.0.9')
+	implementation minecraft.dependency('net.minecraftforge:forge:26.2-65.1.0')
 	implementation 'com.geckolib:geckolib-forge-26.2:5.5.3'
 	annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.5'
 }
@@ -70,12 +70,19 @@ tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
 }
 
+tasks.named('jar') {
+	manifest {
+		attributes('MixinConfigs': 'ia.mixins.json')
+	}
+}
+
 tasks.register('winterCoreTest', JavaExec) {
 	group = 'verification'
 	description = 'Runs dependency-free checks for winter stages, persistence math, and weather coverage.'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.fudgegaming8228.ia.winter.WinterCoreTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
 	workingDir = layout.buildDirectory.dir('winter-core-test')
 	doFirst {
 		workingDir.mkdirs()
@@ -91,11 +98,48 @@ tasks.register('direWolfValidationTest', JavaExec) {
 	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
 }
 
+tasks.register('direWolfBalanceTest', JavaExec) {
+	group = 'verification'
+	description = 'Checks exact Dire Wolf health, damage, run speed, migration, and goal wiring.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.entity.DireWolfBalanceTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
+}
+
+tasks.register('direWolfRidingPolicyTest', JavaExec) {
+	group = 'verification'
+	description = 'Checks Dire Wolf mount eligibility, steering, speeds, and mounted animation priority.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.entity.DireWolfRidingPolicyTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
+}
+
+tasks.register('bodyTemperatureFormulaTest', JavaExec) {
+	group = 'verification'
+	description = 'Checks body-temperature formulas, balance anchors, and required resources.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.temperature.BodyTemperatureFormulaTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
+}
+
+tasks.register('insulationValidationTest', JavaExec) {
+	group = 'verification'
+	description = 'Checks insulation definitions, interactions, codecs, resources, and click-handler safety.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fudgegaming8228.ia.insulation.InsulationValidationTest'
+	systemProperty 'ia.projectDir', layout.projectDirectory.asFile.absolutePath
+}
+
 tasks.named('test') {
 	// Verification is performed by the dependency-free JavaExec test below.
 	failOnNoDiscoveredTests = false
 }
 
 tasks.named('check') {
-	dependsOn winterCoreTest, direWolfValidationTest
+	dependsOn winterCoreTest, direWolfValidationTest, direWolfBalanceTest, direWolfRidingPolicyTest,
+		bodyTemperatureFormulaTest, insulationValidationTest
 }

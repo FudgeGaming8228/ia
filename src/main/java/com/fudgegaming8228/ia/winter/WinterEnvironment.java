@@ -13,14 +13,14 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class WinterEnvironment {
 	private static final int[] SAMPLE_OFFSETS = {
 		0, 0,
-		2, 0,
-		-2, 0,
-		0, 2,
-		0, -2,
-		4, 0,
-		-4, 0,
-		0, 4,
-		0, -4
+		-3, -3,
+		0, -3,
+		3, -3,
+		-3, 0,
+		3, 0,
+		-3, 3,
+		0, 3,
+		3, 3
 	};
 
 	private WinterEnvironment() {
@@ -35,7 +35,36 @@ public final class WinterEnvironment {
 	}
 
 	public static boolean isSnowing(MinecraftServer server) {
-		return WinterProgressionManager.getData(server).weatherState() == WinterWeatherState.SNOWING;
+		WinterSavedData data = WinterProgressionManager.getData(server);
+		return data.weatherState() == WinterWeatherState.SNOWING || data.blizzardActive();
+	}
+
+	public static double blizzardIntensity(MinecraftServer server) {
+		return WinterProgressionManager.getData(server).blizzardIntensity();
+	}
+
+	public static BlizzardPhase blizzardPhase(MinecraftServer server) {
+		return WinterProgressionManager.getData(server).blizzardPhase();
+	}
+
+	public static float blizzardWindAngle(MinecraftServer server) {
+		return WinterProgressionManager.getData(server).blizzardWindAngleRadians();
+	}
+
+	public static double snowDensity(MinecraftServer server) {
+		WinterSavedData data = WinterProgressionManager.getData(server);
+		return WinterAtmosphere.snowDensity(
+			data.progress(WinterConfig.totalDurationTicks()),
+			data.blizzardIntensity()
+		);
+	}
+
+	public static double accumulationMultiplier(MinecraftServer server) {
+		WinterSavedData data = WinterProgressionManager.getData(server);
+		return WinterAtmosphere.accumulationMultiplier(
+			data.progress(WinterConfig.totalDurationTicks()),
+			data.blizzardIntensity()
+		);
 	}
 
 	public static double globalAmbientColdSeverity(MinecraftServer server) {
@@ -64,32 +93,25 @@ public final class WinterEnvironment {
 
 	public static double outdoorExposure(LevelReader level, BlockPos position) {
 		int exposedSamples = 0;
-		int shallowCoverSamples = 0;
-		BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
-		int sampleY = position.getY() + 1;
+		int eyeY = position.getY();
 
 		for (int index = 0; index < SAMPLE_OFFSETS.length; index += 2) {
 			int x = position.getX() + SAMPLE_OFFSETS[index];
 			int z = position.getZ() + SAMPLE_OFFSETS[index + 1];
-			sample.set(x, sampleY, z);
-
-			int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-			if (surfaceY > sampleY + 12) {
-				continue;
-			}
-
-			if (level.canSeeSky(sample)) {
+			int solidCoverY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			if (solidCoverY <= eyeY) {
 				exposedSamples++;
-			} else if (surfaceY <= sampleY + 3) {
-				shallowCoverSamples++;
 			}
 		}
 
-		double exposure = exposedSamples / (double)(SAMPLE_OFFSETS.length / 2);
-		if (exposedSamples == 0 && shallowCoverSamples > 0) {
-			exposure = Math.min(0.12, shallowCoverSamples * 0.02);
+		return exposureFromOpenSamples(exposedSamples, SAMPLE_OFFSETS.length / 2);
+	}
+
+	static double exposureFromOpenSamples(int exposedSamples, int totalSamples) {
+		if (totalSamples <= 0) {
+			return 0.0;
 		}
-		return Mth.clamp(exposure, 0.0, 1.0);
+		return Mth.clamp(exposedSamples / (double)totalSamples, 0.0, 1.0);
 	}
 
 	public static boolean isAffected(Level level) {
